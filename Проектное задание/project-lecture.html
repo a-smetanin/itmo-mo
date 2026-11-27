@@ -1,0 +1,948 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Проект · от текста задачи к системе оптимизации</title>
+  <style>
+    :root {
+      --bg: #f3f1ec;
+      --paper: #fffefa;
+      --ink: #1c1916;
+      --muted: #6b645b;
+      --line: #dcd7cf;
+      --accent: #1f4d63;
+      --accent-soft: #e4eef2;
+      --pivot: #b45309;
+      --pivot-soft: #f3e0c8;
+      --ok: #3f6212;
+      --ok-soft: #e8efd8;
+      --bad: #9f1239;
+      --shadow: 0 1px 2px rgba(40, 35, 29, .06), 0 8px 24px rgba(40, 35, 29, .035);
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; }
+    body {
+      font-family: "Segoe UI", "Iosevka", "Cambria", Georgia, serif;
+      background: var(--bg);
+      color: var(--ink);
+      overflow: hidden;
+    }
+    .app { display: grid; grid-template-rows: 52px 1fr 34px; height: 100%; }
+    header {
+      display: flex; align-items: center; gap: 16px;
+      padding: 0 18px; border-bottom: 1px solid var(--line); background: var(--paper);
+    }
+    header .brand { font-weight: 650; white-space: nowrap; }
+    header .brand span { color: var(--muted); font-weight: 500; }
+    .phase {
+      font-size: 13px; color: var(--accent); background: var(--accent-soft);
+      padding: 4px 10px; border-radius: 999px; white-space: nowrap;
+    }
+    .progress { flex: 1; height: 4px; background: var(--line); border-radius: 99px; overflow: hidden; }
+    .progress > i { display: block; height: 100%; background: var(--accent); width: 0; }
+    .counter { font-variant-numeric: tabular-nums; color: var(--muted); font-size: 13px; min-width: 52px; text-align: right; }
+    .nav-btn {
+      appearance: none; border: 1px solid var(--line); background: var(--paper); color: var(--ink);
+      height: 32px; min-width: 32px; padding: 0 10px; border-radius: 6px; cursor: pointer; font: inherit; font-size: 14px;
+    }
+    .nav-btn:hover { border-color: var(--accent); color: var(--accent); }
+    .nav-btn:disabled { opacity: 0.35; cursor: default; }
+    .stage { display: grid; grid-template-columns: 210px 1fr; min-height: 0; }
+    .toc { border-right: 1px solid var(--line); padding: 14px 10px; overflow: auto; background: #f7f5f0; }
+    .toc h2 {
+      margin: 0 8px 10px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em;
+      color: var(--muted); font-weight: 650;
+    }
+    .toc button {
+      display: block; width: 100%; text-align: left; border: 0; background: transparent; color: var(--muted);
+      font: inherit; font-size: 13px; padding: 7px 8px; border-radius: 6px; cursor: pointer;
+    }
+    .toc button.active { background: var(--paper); color: var(--ink); box-shadow: var(--shadow); font-weight: 600; }
+    .toc button .n { display: inline-block; width: 18px; color: var(--muted); font-variant-numeric: tabular-nums; }
+    main { overflow: auto; padding: 12px 30px; }
+    .slide { max-width: 1180px; }
+    .slide h1 { font-size: 30px; font-weight: 650; margin: 0 0 7px; letter-spacing: -0.025em; }
+    .lead { color: var(--muted); font-size: 16px; margin: 0 0 12px; line-height: 1.45; }
+    .say {
+      font-size: 18px; line-height: 1.4; margin: 0 0 14px; padding: 12px 16px;
+      background: var(--accent-soft); border-left: 3px solid var(--accent); border-radius: 0 8px 8px 0;
+    }
+    .split { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(320px, 0.95fr); gap: 14px; align-items: stretch; }
+    .card {
+      background: var(--paper); border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px;
+      box-shadow: var(--shadow);
+    }
+    .card h3 {
+      margin: 0 0 10px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted);
+    }
+    .card p { margin: 0 0 8px; line-height: 1.45; font-size: 15.5px; }
+    .card p:last-child { margin-bottom: 0; }
+    .steps { margin: 0; padding: 0; list-style: none; }
+    .steps li { display: grid; grid-template-columns: 32px 1fr; gap: 12px; margin-bottom: 10px; font-size: 15.5px; line-height: 1.4; }
+    .steps li:last-child { margin-bottom: 0; }
+    .steps .num {
+      width: 32px; height: 32px; border-radius: 50%; background: var(--accent); color: #fff;
+      display: grid; place-items: center; font-size: 14px; font-weight: 650;
+    }
+    .stages { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; margin-top: 12px; }
+    .stages div {
+      background: var(--paper); border: 1px solid var(--line); border-radius: 12px; padding: 10px 10px 12px;
+    }
+    .stages b { display: block; font-size: 20px; color: var(--accent); letter-spacing: -0.02em; }
+    .stages span { display: block; font-size: 14px; font-weight: 650; margin: 2px 0 4px; line-height: 1.25; }
+    .stages small { color: var(--muted); font-size: 12px; line-height: 1.3; }
+    .idea-pills { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 12px; }
+    .idea-pills button {
+      appearance: none; border: 1px solid var(--line); background: var(--paper); color: var(--ink);
+      border-radius: 99px; padding: 6px 12px; font: inherit; font-size: 14px; cursor: pointer;
+    }
+    .idea-pills button.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); font-weight: 650; }
+    .rebuild-nav { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; }
+    .rebuild-nav .cnt { font-variant-numeric: tabular-nums; color: var(--muted); font-size: 13px; }
+    .rebuild-nav .hint { font-size: 13px; color: var(--muted); }
+    .tag {
+      display: inline-block; font-size: 13px; padding: 3px 10px; border-radius: 99px;
+      background: var(--accent-soft); color: var(--accent); font-weight: 650;
+    }
+    .tag.warn { background: var(--pivot-soft); color: var(--pivot); }
+    .var-layout { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(280px, 0.85fr); gap: 14px; align-items: stretch; }
+    .var-layout > .card { height: 100%; }
+    .var-main {
+      background: var(--paper); border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px;
+      border-left: 4px solid var(--accent);
+    }
+    .var-kicker { margin: 0 0 6px; color: var(--muted); font-size: 13px; letter-spacing: 0.04em; text-transform: uppercase; }
+    .var-main h2 { margin: 0 0 10px; font-size: 28px; letter-spacing: -0.03em; font-weight: 650; }
+    .var-main p { margin: 12px 0 0; font-size: 17px; line-height: 1.45; }
+    .facts { display: grid; gap: 10px; }
+    .facts div { display: grid; grid-template-columns: 108px 1fr; gap: 8px; align-items: baseline; font-size: 15.5px; line-height: 1.35; }
+    .facts .k { color: var(--muted); font-size: 13px; }
+    .prop { width: 100%; border-collapse: collapse; font-size: 15px; }
+    .prop td { padding: 7px 0; border-bottom: 1px solid var(--line); vertical-align: baseline; line-height: 1.35; }
+    .prop tr:last-child td { border-bottom: 0; }
+    .prop td:first-child { color: var(--muted); width: 58%; padding-right: 12px; }
+    .prop td:last-child { font-weight: 650; }
+    .score-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+    .score-row div { background: var(--paper); border: 1px solid var(--line); border-radius: 12px; padding: 12px 12px 10px; }
+    .score-row b { display: block; font-size: 26px; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; margin-bottom: 2px; }
+    .score-row .plus { color: var(--ok); }
+    .score-row span { display: block; font-size: 14px; line-height: 1.35; }
+    .weeks { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 12px; }
+    .weeks div { background: var(--paper); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+    .weeks b { display: block; margin-bottom: 4px; font-size: 15px; }
+    .weeks p { margin: 0; font-size: 14.5px; line-height: 1.35; }
+    .note { font-size: 14px; color: var(--muted); line-height: 1.45; margin: 12px 0 0; }
+    .checks { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 16px; margin: 12px 0 0; padding: 0; list-style: none; }
+    .checks li { font-size: 15px; line-height: 1.35; padding-left: 16px; position: relative; }
+    .checks li::before { content: ""; position: absolute; left: 0; top: 0.55em; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+    .three { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; align-items: stretch; }
+    .three .steps li { margin-bottom: 8px; font-size: 14.5px; }
+    .intro-grid { display: grid; grid-template-columns: 1.45fr 0.55fr; gap: 14px; }
+    .intro-main {
+      background: var(--paper); border: 1px solid var(--line); border-radius: 14px;
+      padding: 28px 30px; min-height: 238px; display: flex; flex-direction: column; justify-content: center;
+    }
+    .intro-main .eyebrow {
+      color: var(--accent); font-size: 12px; font-weight: 700; text-transform: uppercase;
+      letter-spacing: .08em; margin-bottom: 14px;
+    }
+    .intro-main h2 { margin: 0 0 14px; max-width: 720px; font-size: 34px; line-height: 1.12; letter-spacing: -.03em; }
+    .intro-main p { margin: 0; max-width: 700px; color: var(--muted); font-size: 17px; line-height: 1.5; }
+    .intro-aside { display: grid; grid-template-rows: 1fr 1fr; gap: 12px; }
+    .intro-stat {
+      background: #f7f3eb; border: 1px solid var(--line); border-radius: 14px;
+      padding: 18px; display: flex; flex-direction: column; justify-content: space-between;
+    }
+    .intro-stat b { font-size: 36px; line-height: 1; font-variant-numeric: tabular-nums; }
+    .intro-stat span { color: var(--muted); font-size: 14px; line-height: 1.35; }
+    .route { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+    .route article {
+      min-height: 150px; background: var(--paper); border: 1px solid var(--line);
+      border-radius: 14px; padding: 18px; position: relative; overflow: hidden; box-shadow: var(--shadow);
+    }
+    .route .step {
+      display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 9px;
+      background: var(--accent-soft); color: var(--accent); font-weight: 700; margin-bottom: 18px;
+    }
+    .route h3 { margin: 0 0 6px; font-size: 18px; }
+    .route p { margin: 0; color: var(--muted); line-height: 1.4; font-size: 14px; }
+    .deliver { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+    .deliver article { background: var(--paper); border: 1px solid var(--line); border-radius: 14px; padding: 18px; box-shadow: var(--shadow); }
+    .deliver strong { display: block; color: var(--accent); font-size: 20px; margin-bottom: 8px; }
+    .deliver p { margin: 0; color: var(--muted); font-size: 14.5px; line-height: 1.4; }
+    .example-tabs { display: flex; gap: 8px; margin-bottom: 12px; }
+    .example-tabs button {
+      flex: 1; border: 1px solid var(--line); background: var(--paper); color: var(--muted);
+      border-radius: 9px; padding: 9px 10px; font: inherit; font-size: 14px; cursor: pointer;
+    }
+    .example-tabs button.on { color: var(--ink); border-color: #9eb4bd; background: var(--accent-soft); font-weight: 650; }
+    .example-board { display: grid; grid-template-columns: minmax(500px, 1.2fr) minmax(300px, .8fr); gap: 14px; }
+    .delivery-map {
+      position: relative; min-height: 285px; background: var(--paper); border: 1px solid var(--line);
+      border-radius: 14px; overflow: hidden; box-shadow: var(--shadow);
+    }
+    .delivery-map svg { display: block; width: 100%; height: 285px; }
+    .delivery-map .road { fill: none; stroke: #ded8ce; stroke-width: 8; stroke-linecap: round; }
+    .delivery-map .route-a, .delivery-map .route-b {
+      fill: none; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round;
+      stroke-dasharray: 9 7; opacity: 0; transition: opacity .25s ease;
+    }
+    .delivery-map .route-a { stroke: var(--accent); }
+    .delivery-map .route-b { stroke: var(--pivot); }
+    .delivery-map.routes .route-a, .delivery-map.routes .route-b,
+    .delivery-map.volumes .route-a, .delivery-map.volumes .route-b,
+    .delivery-map.result .route-a, .delivery-map.result .route-b { opacity: 1; }
+    .delivery-map .node { fill: var(--paper); stroke: #9d968d; stroke-width: 2; }
+    .delivery-map .warehouse { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 2.5; }
+    .delivery-map .map-label { font: 600 13px "Segoe UI", sans-serif; fill: var(--ink); }
+    .delivery-map .map-small { font: 12px "Segoe UI", sans-serif; fill: var(--muted); }
+    .delivery-map .volume { opacity: 0; transition: opacity .2s ease; }
+    .delivery-map.volumes .volume, .delivery-map.result .volume { opacity: 1; }
+    .map-legend {
+      position: absolute; left: 14px; bottom: 12px; display: flex; gap: 14px;
+      padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; background: rgba(255,253,248,.94);
+      font-size: 12px; color: var(--muted);
+    }
+    .map-legend i { display: inline-block; width: 18px; height: 3px; margin: 0 5px 3px 0; }
+    .example-info {
+      background: var(--paper); border: 1px solid var(--line); border-radius: 14px; padding: 20px;
+      display: flex; flex-direction: column; min-height: 285px; box-shadow: var(--shadow);
+    }
+    .example-info .kicker { color: var(--accent); font-size: 12px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; }
+    .example-info h2 { margin: 8px 0 10px; font-size: 25px; letter-spacing: -.02em; }
+    .example-info > p { margin: 0; color: var(--muted); line-height: 1.5; }
+    .example-info .mini-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 16px; }
+    .example-info .mini {
+      background: #f7f3eb; border-radius: 9px; padding: 10px 12px;
+      font-size: 13px; color: var(--muted); line-height: 1.3;
+    }
+    .example-info .mini b { display: block; color: var(--ink); font-size: 17px; margin-bottom: 2px; }
+    .example-info .why {
+      margin-top: auto; padding: 12px 14px; border-left: 3px solid var(--accent);
+      background: var(--accent-soft); border-radius: 0 8px 8px 0; font-size: 14px; line-height: 1.4;
+    }
+    .theory-box {
+      margin-top: 10px; background: var(--paper); border: 1px solid var(--line);
+      border-radius: 14px; padding: 10px 12px; box-shadow: var(--shadow);
+    }
+    .theory-head { display: flex; justify-content: space-between; gap: 16px; align-items: baseline; margin-bottom: 7px; }
+    .theory-head b { font-size: 16px; }
+    .theory-head span { color: var(--muted); font-size: 13px; }
+    .theory-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    .theory-item { background: #f7f5f0; border-radius: 9px; padding: 8px 10px; }
+    .theory-item .formula {
+      display: block; margin-bottom: 4px; color: var(--accent); font-family: Cambria, Georgia, serif;
+      font-size: 16px; font-weight: 650;
+    }
+    .theory-item p { margin: 0; color: var(--muted); font-size: 12.5px; line-height: 1.3; }
+    .final-check { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .final-check article { border-radius: 14px; padding: 18px; }
+    .final-check .yes { background: var(--ok-soft); border: 1px solid #c9d6b0; }
+    .final-check .ask { background: var(--pivot-soft); border: 1px solid #e6d3b8; }
+    .final-check h3 { margin: 0 0 10px; font-size: 18px; }
+    .final-check ul { margin: 0; padding-left: 20px; }
+    .final-check li { margin: 6px 0; line-height: 1.35; }
+    footer {
+      border-top: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between;
+      padding: 0 16px; background: var(--paper); color: var(--muted); font-size: 12px;
+    }
+    kbd { font-family: inherit; font-size: 11px; border: 1px solid var(--line); background: #f7f3eb; padding: 1px 5px; border-radius: 4px; }
+    @media (max-width: 1100px) {
+      .stage { grid-template-columns: 160px 1fr; }
+      .split, .var-layout, .score-row, .weeks, .checks, .three, .intro-grid, .deliver, .final-check, .example-board, .theory-grid { grid-template-columns: 1fr; }
+      .stages { grid-template-columns: repeat(4, 1fr); }
+      .route { grid-template-columns: 1fr 1fr; }
+      .delivery-map { min-height: 285px; }
+      .delivery-map svg { height: 285px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div class="brand">Проект <span>· от текста к системе</span></div>
+      <div class="phase" id="phase"></div>
+      <div class="progress"><i id="bar"></i></div>
+      <div class="counter" id="counter"></div>
+      <button class="nav-btn" id="prev" type="button">←</button>
+      <button class="nav-btn" id="next" type="button">→</button>
+    </header>
+    <div class="stage">
+      <nav class="toc" id="toc"></nav>
+      <main id="main"></main>
+    </div>
+    <footer>
+      <div>Полный текст, формулы образцов и десять задач находятся в методических указаниях.</div>
+      <div><kbd>←</kbd> <kbd>→</kbd> листают · <kbd>F11</kbd></div>
+    </footer>
+  </div>
+<script>
+(function () {
+  const risks = [
+    { pill: "Худший случай", title: "Гарантированный результат",
+      text: "В модель подставляете наихудшее значение из допустимого диапазона. Так делают, когда цена ошибки высока и нужен запас надёжности. План выходит дороже, зато держится и в плохом сценарии." },
+    { pill: "Среднее", title: "Одно типичное значение",
+      text: "Случайный фактор заменяете его средним. Так делают, когда он мало меняется или решение повторяется много раз и отклонения усредняются. Выбор объясняете, а не просто подставляете число." },
+    { pill: "Ожидание", title: "Математическое ожидание критерия",
+      text: "Считаете E[F(x, ξ)]: по формуле, если распределение известно, или по выборке. Так делают, когда важен результат на длинной дистанции. В примере сравниваете этот способ с одним из двух других на одних данных." }
+  ];
+
+  const samples = [
+    { pill: "Доставка", title: "Маршруты, затем объёмы",
+      text: "Магазин везёт заказы по 30–50 адресам. Машины имеют предел загрузки, склады пополняются из двух источников. Сначала комбинаторная часть, потом линейная.",
+      bits: [
+        ["Этап 1", "Отжиг или муравьи строят маршруты с ограничением грузоподъёмности. Точный перебор здесь слишком дорог."],
+        ["Этап 2", "Симплекс решает перевозки из источников на склады: запасы, спрос, стоимости."],
+        ["Сравнение", "Отжиг и муравьёв гоняете на одних адресах и смотрите, как параметры двигают длину маршрута."],
+        ["Критерий", "Сумма стоимости перевозок между складами и длины маршрутов. Каждый адрес обслуживается один раз."]
+      ] },
+    { pill: "Серверы", title: "Состав зала, затем нагрузка",
+      text: "Нужно решить, сколько серверов каждого типа купить, и разложить по ним вычисления. В критерии стоимость, энергия и штраф за простой.",
+      bits: [
+        ["Этап 1", "Генетический алгоритм выбирает целый вектор: число серверов каждого типа. Кодирование, скрещивание, мутация и бюджет описываете."],
+        ["Этап 2", "Для каждой особи симплекс распределяет нагрузку по производительности. Значение линейной задачи и есть приспособленность."],
+        ["Дополнительно", "Метод ломаных подбирает один параметр, например порог загрузки, после которого включают резервный сервер."]
+      ] }
+  ];
+
+  const tasks = [
+    { pill: "Цех", title: "Программа цеха на квартал",
+      text: "Выпуск по неделям. Состояние к концу недели: запас готовой продукции. На неделе станки загружает линейная задача, недели связывает схема Беллмана.",
+      control: "Объёмы выпуска по неделям",
+      random: "Спрос и доля брака",
+      limits: "Станки, сырьё, склад",
+      methods: "Беллман и симплекс",
+      watch: "Сравните план по ожиданию спроса и план, который не допускает дефицита ни в одном сценарии. Второй дороже: это и есть цена гарантии." },
+    { pill: "Зарядка", title: "Зарядка электробусов в депо",
+      text: "К выезду у каждой машины хватает заряда, а энергия стоит по тарифу. Очередь на постах комбинаторная, мощности в этот момент линейные.",
+      control: "Время и мощность зарядки",
+      random: "Время возвращения и тариф",
+      limits: "Подстанция, число постов, заряд к выезду",
+      methods: "Симплекс, ГА или отжиг",
+      watch: "Гарантия по времени возвращения даёт запас и удорожает план. Среднее дешевле и оставляет риск недозаряда." },
+    { pill: "Склад", title: "Партия и страховой запас",
+      text: "Самая короткая из десяти, её удобно досчитать руками. Затраты на хранение и дефицит зависят от размера партии нелинейно.",
+      control: "Размер партии и точка заказа",
+      random: "Спрос и срок поставки",
+      limits: "Бюджет, объём склада, уровень сервиса",
+      methods: "Ломаные и Лагранж",
+      watch: "Одну и ту же постановку решите методом ломаных и через множители Лагранжа, спрос задайте распределением, например нормальным." },
+    { pill: "Раскрой", title: "Раскрой листового материала",
+      text: "Карт раскроя слишком много, чтобы перечислить их все. Набор карт подбирает генетический алгоритм, число листов каждой карты назначает линейная задача.",
+      control: "Карты раскроя и число листов",
+      random: "Доля отходов из-за качества материала",
+      limits: "Заказ по размерам и ширина реза",
+      methods: "ГА и линейная задача",
+      watch: "Линейная задача здесь уместна, если дробное число листов можно округлить. Это условие напишите явно." },
+    { pill: "Рацион", title: "Меню столовой на неделю",
+      text: "Классическая диета: калории, белки, жиры, бюджет. Запрет повторять блюдо два дня подряд делает задачу многоэтапной.",
+      control: "Состав блюд на каждый день",
+      random: "Цены на продукты",
+      limits: "Нутриенты, разнообразие, бюджет",
+      methods: "Симплекс, Беллман, отжиг",
+      watch: "Соберите меню на средних ценах и на наихудших. Покажите, какие блюда держатся в обоих случаях." },
+    { pill: "Пары", title: "Расписание кафедры",
+      text: "Занятия раскладываются по аудиториям и слотам. Критерий: число нарушений мягких правил, включая окна, пожелания и неудобные переходы.",
+      control: "Пара, аудитория, слот",
+      random: "Отмены и численность групп",
+      limits: "Нагрузка, вместимость, оборудование",
+      methods: "ГА, отжиг, муравьи",
+      watch: "Три метода на одном бюджете вычислений. До запусков запишите, по чему сравниваете: нарушения, затем время." },
+    { pill: "Станции", title: "Базовые станции связи",
+      text: "Две стадии. Сначала выбирают места станций из дискретного набора, потом для этих мест подбирают мощности.",
+      control: "Координаты и мощность",
+      random: "Нагрузка и затухание сигнала",
+      limits: "Покрытие, бюджет, помехи",
+      methods: "ГА и Лагранж",
+      watch: "Суммарная мощность ограничена, поэтому мощности ищут множителями Лагранжа. Нагрузку задайте несколькими сценариями." },
+    { pill: "Экзамены", title: "Часы подготовки к экзаменам",
+      text: "Понятная и небольшая задача: отдача от часа по предмету убывает, а каждый день считается отдельным этапом. Ответ можно проверить руками.",
+      control: "Часы на предмет по дням",
+      random: "Сложность билетов и самочувствие",
+      limits: "Часы в сутки и даты экзаменов",
+      methods: "Беллман и ломаные",
+      watch: "Ломаные подбирают, сколько часов отдать предмету при убывающей отдаче. Сложность билетов сравните как случайную величину в двух принципах." },
+    { pill: "Аптека", title: "Запасы лекарств в сети",
+      text: "Закупки по пунктам и периодам. Просроченный остаток списывается. Развоз между пунктами образует отдельную комбинаторную часть.",
+      control: "Закупка по пунктам и периодам",
+      random: "Спрос и срок годности",
+      limits: "Бюджет, места, срок хранения",
+      methods: "Беллман, транспортная задача, муравьи",
+      watch: "Для критичных препаратов берите худший спрос. Для остальных можно считать ожидание и показать разницу в закупке." },
+    { pill: "Тепло", title: "Теплоизоляция здания",
+      text: "Инженерная гладкая задача: стоимость слоёв плюс капитализированное отопление. Толщины непрерывные, тип окон и материалов дискретный.",
+      control: "Толщина слоёв и тип окон",
+      random: "Температура на улице и цена энергии",
+      limits: "Нормы теплопередачи, бюджет, толщина стен",
+      methods: "Лагранж, ломаные, ГА",
+      watch: "Лагранж даёт оптимум по непрерывным толщинам. Дискретный выбор окон и материалов оставьте генетическому алгоритму." }
+  ];
+
+  function bindStepper(steps, paint) {
+    let k = 0;
+    const pills = document.getElementById("step-pills");
+    pills.innerHTML = steps.map(function (s, j) {
+      return "<button type='button' data-k='" + j + "'>" + s.pill + "</button>";
+    }).join("");
+    function go(next) {
+      k = next;
+      paint(steps[k], k);
+      document.getElementById("rb-prev").disabled = k === 0;
+      document.getElementById("rb-next").disabled = k === steps.length - 1;
+      document.getElementById("step-cnt").textContent = (k + 1) + " / " + steps.length;
+      pills.querySelectorAll("button").forEach(function (b) {
+        b.classList.toggle("on", +b.getAttribute("data-k") === k);
+      });
+    }
+    document.getElementById("rb-prev").onclick = function () { if (k > 0) go(k - 1); };
+    document.getElementById("rb-next").onclick = function () { if (k < steps.length - 1) go(k + 1); };
+    pills.onclick = function (e) {
+      const b = e.target.closest("button[data-k]");
+      if (!b) return;
+      go(+b.getAttribute("data-k"));
+    };
+    return go;
+  }
+
+  const detailedSlides = [
+    {
+      phase: "Задание",
+      toc: "Что сдать",
+      title: "От текста к системе",
+      lead: "Полный цикл одной задачи: слова, модель, методы курса, схема, программа, проверка на числах, вывод.",
+      html: `
+        <div class="say">Репозиторий с семью документами и работающей программой. Задачу берёте из списка или приносите свою и согласуете на первой неделе.</div>
+        <div class="split">
+          <div class="card">
+            <h3>Ход работы</h3>
+            <ol class="steps">
+              <li><span class="num">1</span><div>Выбираете задачу. В списке у каждой есть случайный фактор и связка методов курса.</div></li>
+              <li><span class="num">2</span><div>Каждый этап оформляется файлом в <b>docs</b> и отдельным коммитом. Не меньше восьми осмысленных коммитов, разнесённых по времени.</div></li>
+              <li><span class="num">3</span><div>В <b>app</b> программа читает данные и пишет решение: переменные, критерий, проверку ограничений, время.</div></li>
+              <li><span class="num">4</span><div>На защите 3–5 минут. Вопросы про модель и про то, почему методы выбраны именно эти.</div></li>
+            </ol>
+          </div>
+          <div class="card">
+            <h3>Корень репозитория</h3>
+            <p><b>README.md</b>: название, аннотация, запуск и оглавление.</p>
+            <p><b>docs/</b>: этапы а–ж, от <b>01_analysis</b> до <b>06_conclusion</b>. Схемы лежат в <b>docs/diagrams</b>: исходник и картинка в png или pdf.</p>
+            <p><b>app/</b>: код, <b>requirements.txt</b>, <b>src</b>, <b>tests</b>, <b>data</b> и свой README. Проект из дисциплины по проектированию систем можно положить в <b>docs/design</b>.</p>
+          </div>
+        </div>
+        <div class="stages">
+          <div><b>а</b><span>Текст</span><small>факторы и ограничения</small></div>
+          <div><b>б</b><span>Модель</span><small>формулы и тип задачи</small></div>
+          <div><b>в</b><span>Методы</span><small>кто какую часть решает</small></div>
+          <div><b>г</b><span>Схема</span><small>алгоритм по ГОСТ</small></div>
+          <div><b>д</b><span>Код</span><small>программа и тесты</small></div>
+          <div><b>е</b><span>Пример</span><small>числа и проверка</small></div>
+          <div><b>ж</b><span>Вывод</span><small>границы и трудности</small></div>
+        </div>
+      `
+    },
+    {
+      phase: "Этапы а–б",
+      toc: "Текст и модель",
+      title: "Сначала текст, потом формулы",
+      lead: "Неделя 1 заканчивается согласованием постановки. Программу начинают после неё.",
+      html: `
+        <div class="say">Для случайного фактора выбираете принцип и пишете, почему он здесь уместен. В примере сравниваете два принципа на одних данных.</div>
+        <div class="split">
+          <div class="card">
+            <h3>а · 01_analysis.md</h3>
+            <ol class="steps">
+              <li><span class="num">1</span><div>Исходный текст на полстраницы–страницу, своими словами.</div></li>
+              <li><span class="num">2</span><div>Цель: что улучшаете, в какую сторону и в каких единицах. Затраты, прибыль, время, энергия.</div></li>
+              <li><span class="num">3</span><div>Таблица факторов: имя, обозначение, тип, диапазон, откуда число. Три группы: ваши решения, известные параметры, случайные.</div></li>
+              <li><span class="num">4</span><div>Таблица ограничений: словами, источник (физика, баланс, норма, договор, технология), равенство или неравенство, жёсткое или мягкое.</div></li>
+              <li><span class="num">5</span><div>Допущения: что выкинули и почему. В конце проверка: каждый фактор из текста есть в таблице, ограничения согласованы между собой.</div></li>
+            </ol>
+          </div>
+          <div>
+            <div class="rebuild-nav">
+              <button class="nav-btn" id="rb-prev" type="button">←</button>
+              <button class="nav-btn" id="rb-next" type="button">→</button>
+              <span class="cnt" id="step-cnt"></span>
+              <span class="hint">три принципа для случайности</span>
+            </div>
+            <div class="idea-pills" id="step-pills"></div>
+            <div class="card" id="scheme-card"></div>
+          </div>
+        </div>
+        <div class="card" style="margin-top:12px">
+          <h3>б · 02_formulation.md</h3>
+          <p>Обозначения: множества, индексы, параметры, переменные с размерностью и областью. Целевая функция целиком, у каждого слагаемого комментарий. Ограничения пронумерованы, рядом ссылка на строку таблицы этапа а. Тип задачи: линейная, нелинейная, целочисленная или по этапам; один критерий или несколько; после выбранного принципа задача становится детерминированной или остаётся стохастической. Область допустимых решений описывается хотя бы качественно: пуста ли, ограничена ли. Малый пример на две или три переменные, допустимость проверяете руками. Формулы в LaTeX, каждый символ назван.</p>
+        </div>
+      `,
+      onEnter: function () {
+        bindStepper(risks, function (s) {
+          document.getElementById("scheme-card").innerHTML =
+            "<h3>Случайный фактор</h3><p><span class='tag'>" + s.pill + "</span></p>" +
+            "<p style='margin-top:12px'><b>" + s.title + ".</b> " + s.text + "</p>";
+        })(0);
+      }
+    },
+    {
+      phase: "Этапы в–г",
+      toc: "Методы и схема",
+      title: "Метод следует из модели",
+      lead: "Свойство постановки выбирает метод. В схеме видно, какая подзадача кому достаётся и какие данные идут дальше.",
+      html: `
+        <div class="say">У метода проверяете условия. Лагранж подходит для гладких функций и равенств. Симплекс подходит, когда критерий и ограничения линейны. Метод ломаных применяют для одной переменной при наличии оценки Липшица.</div>
+        <div class="split">
+          <div class="card">
+            <h3>в · чем выбираете метод</h3>
+            <table class="prop">
+              <tr><td>Критерий и ограничения линейны</td><td>Симплекс</td></tr>
+              <tr><td>Одна переменная, есть константа Липшица</td><td>Метод ломаных</td></tr>
+              <tr><td>Равенства, функции гладкие</td><td>Множители Лагранжа</td></tr>
+              <tr><td>Этапы и сумма по этапам</td><td>Схема Беллмана</td></tr>
+              <tr><td>Перебор, негладкость, много ям</td><td>ГА, отжиг, муравьи</td></tr>
+            </table>
+            <p style="margin-top:12px">К схеме: блок верхнего уровня, какие соседние методы рассмотрели и почему остался этот, где задаче будет тесно, как проверите ответ. Сверка с малым примером, второй метод или прямая проверка ограничений.</p>
+            <p><b>г · ГОСТ 19.701-90.</b> Верхняя схема и отдельная схема каждого метода. На ней ввод, проверка допустимости, цикл с остановкой и вывод. Рядом текст: входы, выходы, остановка, параметры. Подойдут draw.io, Dia, Visio или yEd. Mermaid допустим, когда символы соответствуют стандарту. В репозитории хранится исходник и png или pdf.</p>
+          </div>
+          <div>
+            <div class="rebuild-nav">
+              <button class="nav-btn" id="rb-prev" type="button">←</button>
+              <button class="nav-btn" id="rb-next" type="button">→</button>
+              <span class="cnt" id="step-cnt"></span>
+              <span class="hint">два разобранных образца</span>
+            </div>
+            <div class="idea-pills" id="step-pills"></div>
+            <div class="card" id="scheme-card"></div>
+          </div>
+        </div>
+      `,
+      onEnter: function () {
+        bindStepper(samples, function (s) {
+          const rows = s.bits.map(function (b) {
+            return "<div><span class='k'>" + b[0] + "</span><span>" + b[1] + "</span></div>";
+          }).join("");
+          document.getElementById("scheme-card").innerHTML =
+            "<h3>Как делят работу</h3><p><span class='tag warn'>" + s.pill + "</span></p>" +
+            "<p style='margin-top:10px'><b>" + s.title + ".</b> " + s.text + "</p>" +
+            "<div class='facts' style='margin-top:12px'>" + rows + "</div>";
+        })(0);
+      }
+    },
+    {
+      phase: "Этапы д–ж",
+      toc: "Код и проверка",
+      title: "Программа, пример, вывод",
+      lead: "Методы курса пишете сами. Библиотека годится как независимая проверка: свой симплекс и scipy.optimize.linprog на одном примере.",
+      html: `
+        <div class="say">Связность проверяете строкой: ограничение в тексте, та же строка формулой, та же строка функцией в коде.</div>
+        <div class="three">
+          <div class="card">
+            <h3>д · программа, папка app</h3>
+            <ol class="steps">
+              <li><span class="num">1</span><div>Вход файлом JSON, YAML или CSV либо окно. Формат расписан: поля, пример, тексты ошибок.</div></li>
+              <li><span class="num">2</span><div>Модель, методы и ввод-вывод в разных модулях. Методы через один интерфейс.</div></li>
+              <li><span class="num">3</span><div>Для случайных алгоритмов есть seed. В requirements.txt стоят версии.</div></li>
+              <li><span class="num">4</span><div>Журнал: переменные, критерий, ограничения, время, число итераций.</div></li>
+              <li><span class="num">5</span><div>Тестов 3–5. Среди них малый пример с известным ответом и проверка допустимости.</div></li>
+            </ol>
+          </div>
+          <div class="card">
+            <h3>е · 05_example.md</h3>
+            <ol class="steps">
+              <li><span class="num">1</span><div>Таблица данных, источник чисел и команда запуска.</div></li>
+              <li><span class="num">2</span><div>Ответ: переменные, критерий, каждое ограничение выполнено или нет.</div></li>
+              <li><span class="num">3</span><div>Промежуточные числа привязаны к блокам схемы. Есть график или таблица.</div></li>
+              <li><span class="num">4</span><div>Сверка с ручным счётом или вторым методом.</div></li>
+              <li><span class="num">5</span><div>Сдвиг одного–двух параметров. Для случайного фактора два принципа на одних данных.</div></li>
+            </ol>
+          </div>
+          <div class="card">
+            <h3>ж · 06_conclusion.md</h3>
+            <ol class="steps">
+              <li><span class="num">1</span><div>Коротко по этапам, что сделано.</div></li>
+              <li><span class="num">2</span><div>Где схема применяется и где кончается. Что улучшили бы.</div></li>
+              <li><span class="num">3</span><div>Две–три конкретные трудности и как их закрыли.</div></li>
+              <li><span class="num">4</span><div>Что оказалось полезным и что в работе лишнее, с причиной.</div></li>
+              <li><span class="num">5</span><div>Если участников двое, укажите вклад каждого.</div></li>
+            </ol>
+          </div>
+        </div>
+        <p class="note">Игровая система даёт до 6 баллов сверху. Она решает задачу и учит методам по отдельности и всей связке. Команда из двух человек. В дисциплине по проектированию систем сдаёте проект этой игры.</p>
+      `
+    },
+    {
+      phase: "Задачи",
+      toc: "Десять задач",
+      title: "Десять задач",
+      lead: "Задачу выбираете сами и согласуете. Своя тема идёт тем же циклом а–ж. Доставка и серверы на прошлом слайде разобраны как образцы деления на методы.",
+      html: `
+        <div class="rebuild-nav">
+          <button class="nav-btn" id="rb-prev" type="button">←</button>
+          <button class="nav-btn" id="rb-next" type="button">→</button>
+          <span class="cnt" id="step-cnt"></span>
+          <span class="hint">у каждой есть случайный фактор</span>
+        </div>
+        <div class="idea-pills" id="step-pills"></div>
+        <div id="var-board"></div>
+      `,
+      onEnter: function () {
+        bindStepper(tasks, function (t) {
+          document.getElementById("var-board").innerHTML =
+            "<div class='var-layout'>" +
+              "<div class='var-main'>" +
+                "<p class='var-kicker'>" + t.pill + "</p>" +
+                "<h2>" + t.title + "</h2>" +
+                "<span class='tag'>" + t.methods + "</span>" +
+                "<p>" + t.text + "</p>" +
+                "<p>" + t.watch + "</p>" +
+              "</div>" +
+              "<div class='card'>" +
+                "<h3>Что фиксируете в анализе</h3>" +
+                "<div class='facts'>" +
+                  "<div><span class='k'>Решения</span><span>" + t.control + "</span></div>" +
+                  "<div><span class='k'>Случайность</span><span>" + t.random + "</span></div>" +
+                  "<div><span class='k'>Держит</span><span>" + t.limits + "</span></div>" +
+                  "<div><span class='k'>Методы</span><span>" + t.methods + "</span></div>" +
+                "</div>" +
+              "</div>" +
+            "</div>";
+        })(0);
+      }
+    },
+    {
+      phase: "Оценка",
+      toc: "Баллы и сроки",
+      title: "Баллы и сроки",
+      lead: "20 баллов за цикл. Игра, если её взяли, добавляет до шести сверху. Четыре недели служат ориентиром, точную дату называет преподаватель.",
+      html: `
+        <div class="score-row">
+          <div><b>2</b><span>а. Факторы, ограничения, случайность</span></div>
+          <div><b>4</b><span>б. Модель, обозначения, комментарии</span></div>
+          <div><b>3</b><span>в. Методы и декомпозиция</span></div>
+          <div><b>2</b><span>г. Схемы по ГОСТ, их можно читать</span></div>
+          <div><b>3</b><span>д. Программа, документы, тесты</span></div>
+          <div><b>2</b><span>е. Пример, проверка, рисунок</span></div>
+          <div><b>2</b><span>ж. Вывод по существу</span></div>
+          <div><b>2</b><span>Репозиторий и история коммитов</span></div>
+        </div>
+        <div class="weeks">
+          <div><b>Неделя 1</b><p>Этапы а и б. Постановка согласована.</p></div>
+          <div><b>Неделя 2</b><p>Этап в. Методы и схема деления задачи.</p></div>
+          <div><b>Неделя 3</b><p>Этап г. Алгоритм по ГОСТ.</p></div>
+          <div><b>Неделя 4</b><p>Этапы д, е, ж и защита.</p></div>
+        </div>
+        <ul class="checks">
+          <li>Ограничение одинаково записано в тексте, формуле и коде.</li>
+          <li>У каждого метода написано, какие условия у него выполнены.</li>
+          <li>Цель и ограничение разведены: штраф в критерии помечен как мягкое ограничение.</li>
+          <li>Схема алгоритма выполнена символами ГОСТ 19.701-90.</li>
+          <li>У каждой величины есть единица измерения.</li>
+          <li>Случайный фактор: принцип выбран и сравнён со вторым в примере.</li>
+        </ul>
+        <p class="note">Защита: 3–5 минут и около двух минут вопросов. Основную работу сдают по одному. Двое собираются в игровом варианте, и тогда в проектировании систем есть проект этой игры.</p>
+      `
+    }
+  ];
+
+  const slides = [
+    {
+      phase: "Суть",
+      toc: "Что нужно сделать",
+      title: "Проект за четыре недели",
+      lead: "Берёте одну жизненную задачу и доводите её до работающей системы оптимизации.",
+      html: `
+        <div class="intro-grid">
+          <div class="intro-main">
+            <div class="eyebrow">Проектное задание</div>
+            <h2>Одна задача: от обычного текста до работающей программы</h2>
+            <p>Вы описываете задачу, строите математическую модель, выбираете методы курса и проверяете решение на числовом примере.</p>
+          </div>
+          <div class="intro-aside">
+            <div class="intro-stat"><b>4</b><span>недели на выполнение</span></div>
+            <div class="intro-stat"><b>20</b><span>баллов за проект</span></div>
+          </div>
+        </div>
+        <div class="deliver" style="margin-top:14px">
+          <article><strong>1. Задача</strong><p>Выберите тему из списка или согласуйте свою.</p></article>
+          <article><strong>2. Документы</strong><p>Объясните путь от исходного текста до алгоритма.</p></article>
+          <article><strong>3. Программа</strong><p>Получите решение и проверьте ограничения.</p></article>
+          <article><strong>4. Защита</strong><p>За 3–5 минут покажите логику и результат.</p></article>
+        </div>
+      `
+    },
+    {
+      phase: "Маршрут",
+      toc: "Шесть шагов",
+      title: "Что делать по порядку",
+      lead: "Каждый шаг отвечает на один простой вопрос.",
+      html: `
+        <div class="route">
+          <article><span class="step">1</span><h3>Что решаем?</h3><p>Опишите ситуацию, цель, данные и ограничения обычными словами.</p></article>
+          <article><span class="step">2</span><h3>Что выбираем?</h3><p>Введите переменные, целевую функцию и ограничения. Объясните каждый символ.</p></article>
+          <article><span class="step">3</span><h3>Чем решаем?</h3><p>Разделите задачу на части и назначьте каждой подходящий метод курса.</p></article>
+          <article><span class="step">4</span><h3>Как работает?</h3><p>Нарисуйте общую схему и схемы методов по ГОСТ 19.701-90.</p></article>
+          <article><span class="step">5</span><h3>Работает ли?</h3><p>Напишите программу, тесты и сравните ответ с ручным расчётом или вторым методом.</p></article>
+          <article><span class="step">6</span><h3>Что получилось?</h3><p>Покажите один числовой пример, чувствительность и честные ограничения решения.</p></article>
+        </div>
+        <p class="note">Если в задаче есть случайность, выберите подход: худший случай, среднее или математическое ожидание. В примере сравните два подхода.</p>
+      `
+    },
+    {
+      phase: "Репозиторий",
+      toc: "Что должно лежать",
+      title: "Что вы сдаёте",
+      lead: "Не семь сочинений, а одна история, разложенная по файлам.",
+      html: `
+        <div class="deliver">
+          <article><strong>README.md</strong><p>Что за проект, как установить и запустить, где лежат разделы.</p></article>
+          <article><strong>docs/</strong><p>Анализ, математическая модель, выбор методов, схема, пример и вывод.</p></article>
+          <article><strong>app/</strong><p>Код, входные данные, requirements.txt, инструкция запуска и журнал результата.</p></article>
+          <article><strong>tests/</strong><p>Минимум 3–5 тестов: известный ответ, допустимость решения и ошибки входных данных.</p></article>
+        </div>
+        <div class="card" style="margin-top:14px">
+          <h3>Минимум, который должен быть виден</h3>
+          <div class="facts">
+            <div><span class="k">В модели</span><span>переменные → критерий → ограничения</span></div>
+            <div><span class="k">В программе</span><span>вход → расчёт → решение → проверка ограничений</span></div>
+            <div><span class="k">В примере</span><span>исходные числа → команда запуска → ответ → проверка</span></div>
+            <div><span class="k">В истории</span><span>не меньше 8 осмысленных коммитов по ходу работы</span></div>
+          </div>
+        </div>
+      `
+    },
+    {
+      phase: "Пример",
+      toc: "Как связать методы",
+      title: "Пример: доставка заказов",
+      lead: "Нажимайте этапы: схема показывает, как из исходных данных получается проверенный результат.",
+      html: `
+        <div class="example-tabs">
+          <button type="button" class="on" data-example="data">1. Данные</button>
+          <button type="button" data-example="routes">2. Маршруты</button>
+          <button type="button" data-example="volumes">3. Объёмы</button>
+          <button type="button" data-example="result">4. Проверка</button>
+        </div>
+        <div class="example-board">
+          <div class="delivery-map" id="delivery-map">
+            <svg viewBox="0 0 650 390" role="img" aria-label="Схема доставки от двух складов к шести клиентам">
+              <path class="road" d="M92 116 L225 74 L375 92 L548 82" />
+              <path class="road" d="M92 116 L190 215 L345 185 L525 205" />
+              <path class="road" d="M90 300 L190 215 L315 310 L525 205" />
+              <path class="road" d="M375 92 L345 185 L315 310" />
+              <path class="route-a" d="M92 116 L225 74 L375 92 L525 205 L92 116" />
+              <path class="route-b" d="M90 300 L190 215 L315 310 L548 82 L90 300" />
+
+              <rect class="warehouse" x="48" y="88" width="88" height="56" rx="10" />
+              <text class="map-label" x="92" y="112" text-anchor="middle">Склад A</text>
+              <text class="map-small" x="92" y="130" text-anchor="middle">запас 14</text>
+              <rect class="warehouse" x="46" y="272" width="88" height="56" rx="10" />
+              <text class="map-label" x="90" y="296" text-anchor="middle">Склад B</text>
+              <text class="map-small" x="90" y="314" text-anchor="middle">запас 12</text>
+
+              <circle class="node" cx="225" cy="74" r="22" />
+              <text class="map-label" x="225" y="79" text-anchor="middle">К1</text>
+              <text class="map-small volume" x="225" y="46" text-anchor="middle">4 кор.</text>
+              <circle class="node" cx="375" cy="92" r="22" />
+              <text class="map-label" x="375" y="97" text-anchor="middle">К2</text>
+              <text class="map-small volume" x="375" y="64" text-anchor="middle">3 кор.</text>
+              <circle class="node" cx="548" cy="82" r="22" />
+              <text class="map-label" x="548" y="87" text-anchor="middle">К3</text>
+              <text class="map-small volume" x="548" y="54" text-anchor="middle">5 кор.</text>
+              <circle class="node" cx="525" cy="205" r="22" />
+              <text class="map-label" x="525" y="210" text-anchor="middle">К4</text>
+              <text class="map-small volume" x="564" y="210">4 кор.</text>
+              <circle class="node" cx="315" cy="310" r="22" />
+              <text class="map-label" x="315" y="315" text-anchor="middle">К5</text>
+              <text class="map-small volume" x="315" y="350" text-anchor="middle">5 кор.</text>
+              <circle class="node" cx="190" cy="215" r="22" />
+              <text class="map-label" x="190" y="220" text-anchor="middle">К6</text>
+              <text class="map-small volume" x="190" y="252" text-anchor="middle">2 кор.</text>
+            </svg>
+            <div class="map-legend">
+              <span><i style="background:var(--accent)"></i>маршрут A</span>
+              <span><i style="background:var(--pivot)"></i>маршрут B</span>
+            </div>
+          </div>
+          <div class="example-info" id="example-info"></div>
+        </div>
+        <div class="theory-box">
+          <div class="theory-head">
+            <b>Как пример превращается в математическую модель</b>
+            <span>Три строки, которые связывают текст, методы и код</span>
+          </div>
+          <div class="theory-grid">
+            <div class="theory-item">
+              <span class="formula">min Z = C<sub>маршрутов</sub> + C<sub>поставок</sub></span>
+              <p>Минимизируем общую стоимость пробега машин и перевозки коробок со складов.</p>
+            </div>
+            <div class="theory-item">
+              <span class="formula">Σ<sub>j</sub> x<sub>ij</sub> = d<sub>i</sub></span>
+              <p>Заказ каждого клиента закрывается полностью. Здесь d<sub>i</sub> обозначает его спрос.</p>
+            </div>
+            <div class="theory-item">
+              <span class="formula">Σ<sub>i</sub> x<sub>ij</sub> ≤ S<sub>j</sub></span>
+              <p>Со склада нельзя отправить больше его запаса S<sub>j</sub>. Груз машины проверяется так же.</p>
+            </div>
+          </div>
+        </div>
+      `,
+      onEnter: function () {
+        const stages = {
+          data: {
+            kicker: "Шаг 1 · постановка",
+            title: "Что известно",
+            text: "Два склада должны доставить 23 коробки шести клиентам. У каждого склада ограничен запас, а у машин ограничена грузоподъёмность.",
+            stats: [["6", "клиентов"], ["23", "коробки"], ["2", "склада"], ["12", "коробок в машине"]],
+            why: "<b>Цель:</b> выполнить все заказы и минимизировать стоимость доставки."
+          },
+          routes: {
+            kicker: "Шаг 2 · комбинаторная часть",
+            title: "Строим маршруты",
+            text: "Имитация отжига перебирает порядок адресов и закрепляет клиентов за двумя маршрутами.",
+            stats: [["18,4 км", "маршрут A"], ["16,2 км", "маршрут B"], ["34,6 км", "всего"], ["6 из 6", "адресов"]],
+            why: "<b>Почему отжиг?</b> Порядок адресов задаётся дискретным выбором, а число вариантов быстро растёт."
+          },
+          volumes: {
+            kicker: "Шаг 3 · линейная часть",
+            title: "Распределяем товар",
+            text: "При фиксированных маршрутах симплекс-метод определяет, сколько коробок отправить с каждого склада.",
+            stats: [["12", "со склада A"], ["11", "со склада B"], ["≤ 14", "запас A"], ["≤ 12", "запас B"]],
+            why: "<b>Почему симплекс?</b> Стоимость, спрос и ограничения по запасам записываются линейно."
+          },
+          result: {
+            kicker: "Шаг 4 · проверка",
+            title: "Решение допустимо",
+            text: "Каждый клиент посещён один раз, спрос закрыт, запасы и грузоподъёмность не превышены.",
+            stats: [["100%", "заказов"], ["0", "нарушений"], ["34,6 км", "пробег"], ["8 420 ₽", "стоимость"]],
+            why: "<b>На защите:</b> показать эти проверки и сравнить результат с простым маршрутом по порядку адресов."
+          }
+        };
+        const map = document.getElementById("delivery-map");
+        const info = document.getElementById("example-info");
+        const buttons = document.querySelectorAll("[data-example]");
+        function show(key) {
+          const s = stages[key];
+          map.className = "delivery-map " + key;
+          info.innerHTML =
+            "<div class='kicker'>" + s.kicker + "</div>" +
+            "<h2>" + s.title + "</h2><p>" + s.text + "</p>" +
+            "<div class='mini-grid'>" + s.stats.map(function (x) {
+              return "<div class='mini'><b>" + x[0] + "</b>" + x[1] + "</div>";
+            }).join("") + "</div><div class='why'>" + s.why + "</div>";
+          buttons.forEach(function (b) { b.classList.toggle("on", b.dataset.example === key); });
+        }
+        buttons.forEach(function (b) { b.onclick = function () { show(b.dataset.example); }; });
+        show("data");
+      }
+    },
+    {
+      phase: "Финиш",
+      toc: "Проверка перед сдачей",
+      title: "Если всё это есть, работа готова",
+      lead: "Перед защитой проверьте проект глазами человека, который видит его впервые.",
+      html: `
+        <div class="final-check">
+          <article class="yes">
+            <h3>В репозитории</h3>
+            <ul>
+              <li>задача объяснена без формул, затем записана формулами;</li>
+              <li>каждое ограничение совпадает в тексте, модели и коде;</li>
+              <li>методы выбраны по свойствам задачи;</li>
+              <li>программа запускается по инструкции;</li>
+              <li>есть тесты, числовой пример и проверка результата.</li>
+            </ul>
+          </article>
+          <article class="ask">
+            <h3>На защите вы отвечаете</h3>
+            <ul>
+              <li>что именно оптимизируется;</li>
+              <li>что означают переменные;</li>
+              <li>откуда взялись ограничения;</li>
+              <li>почему выбраны эти методы;</li>
+              <li>почему полученному ответу можно доверять.</li>
+            </ul>
+          </article>
+        </div>
+        <div class="weeks">
+          <div><b>Неделя 1</b><p>Задача и модель</p></div>
+          <div><b>Неделя 2</b><p>Методы и общая схема</p></div>
+          <div><b>Неделя 3</b><p>Алгоритмы и программа</p></div>
+          <div><b>Неделя 4</b><p>Пример, вывод и защита</p></div>
+        </div>
+        <p class="note">Подробные требования, список тем и распределение 20 баллов остаются в методических указаниях.</p>
+      `
+    }
+  ];
+
+  let i = 0;
+  const main = document.getElementById("main");
+  const toc = document.getElementById("toc");
+  const phase = document.getElementById("phase");
+  const counter = document.getElementById("counter");
+  const bar = document.getElementById("bar");
+  const prev = document.getElementById("prev");
+  const next = document.getElementById("next");
+
+  toc.innerHTML = "<h2>Конспект</h2>" + slides.map(function (s, k) {
+    return "<button type='button' data-i='" + k + "'><span class='n'>" + (k + 1) + "</span>" + s.toc + "</button>";
+  }).join("");
+
+  function render() {
+    const s = slides[i];
+    phase.textContent = s.phase;
+    counter.textContent = (i + 1) + " / " + slides.length;
+    bar.style.width = ((i + 1) / slides.length * 100) + "%";
+    prev.disabled = i === 0;
+    next.disabled = i === slides.length - 1;
+    toc.querySelectorAll("button").forEach(function (b, k) { b.classList.toggle("active", k === i); });
+    const lead = s.lead ? "<p class='lead'>" + s.lead + "</p>" : "";
+    main.innerHTML = "<div class='slide'><h1>" + s.title + "</h1>" + lead + s.html + "</div>";
+    if (s.onEnter) s.onEnter();
+    const active = toc.querySelector("button.active");
+    if (active) active.scrollIntoView({ block: "nearest" });
+    main.scrollTop = 0;
+  }
+
+  prev.onclick = function () { if (i > 0) { i--; render(); } };
+  next.onclick = function () { if (i < slides.length - 1) { i++; render(); } };
+  toc.onclick = function (e) {
+    const b = e.target.closest("button[data-i]");
+    if (!b) return;
+    i = +b.getAttribute("data-i");
+    render();
+  };
+  document.addEventListener("keydown", function (e) {
+    if (e.target.closest("input, textarea")) return;
+    const rbNext = document.getElementById("rb-next");
+    const rbPrev = document.getElementById("rb-prev");
+    if ((e.key === "ArrowRight" || e.key === "PageDown" || e.key === " ") && rbNext) {
+      e.preventDefault();
+      if (!rbNext.disabled) { rbNext.click(); return; }
+      if (i < slides.length - 1) { i++; render(); }
+      return;
+    }
+    if ((e.key === "ArrowLeft" || e.key === "PageUp") && rbPrev) {
+      e.preventDefault();
+      if (!rbPrev.disabled) { rbPrev.click(); return; }
+      if (i > 0) { i--; render(); }
+      return;
+    }
+    if (e.key === "ArrowRight" || e.key === "PageDown" || e.key === " ") {
+      e.preventDefault();
+      if (i < slides.length - 1) { i++; render(); }
+    }
+    if (e.key === "ArrowLeft" || e.key === "PageUp") {
+      e.preventDefault();
+      if (i > 0) { i--; render(); }
+    }
+  });
+
+  const start = new URLSearchParams(location.search).get("s");
+  if (start) {
+    const n = parseInt(start, 10);
+    if (!isNaN(n)) i = Math.max(0, Math.min(slides.length - 1, n - 1));
+  }
+  render();
+})();
+</script>
+</body>
+</html>
